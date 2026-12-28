@@ -80,10 +80,10 @@ export const attendanceApi = {
   createShift(payload: SaveShiftPayload): Promise<AttShift> {
     return http.post<AttShift>(`${BASE}/shifts`, payload);
   },
-  updateShift(id: number, payload: SaveShiftPayload): Promise<AttShift> {
+  updateShift(id: string, payload: SaveShiftPayload): Promise<AttShift> {
     return http.put<AttShift>(`${BASE}/shifts/${id}`, payload);
   },
-  deleteShift(id: number): Promise<void> {
+  deleteShift(id: string): Promise<void> {
     return http.delete<void>(`${BASE}/shifts/${id}`);
   },
 
@@ -105,7 +105,7 @@ export const attendanceApi = {
   },
 
   // 月排班（attendance:schedule:read/write，人事无 write 故只读）
-  getMonthGrid(groupId: number | null, year: number, month: number): Promise<MonthGrid> {
+  getMonthGrid(groupId: string | null, year: number, month: number): Promise<MonthGrid> {
     return http.get<MonthGrid>(`${BASE}/schedules/grid`, {
       params: { ...(groupId !== null ? { groupId } : {}), year, month },
     });
@@ -113,7 +113,7 @@ export const attendanceApi = {
   saveMonthGrid(payload: SaveMonthGridPayload): Promise<SaveMonthGridResult> {
     return http.post<SaveMonthGridResult>(`${BASE}/schedules/grid`, payload);
   },
-  reorderEmployees(deptId: number, employeeIds: number[]): Promise<void> {
+  reorderEmployees(deptId: string, employeeIds: string[]): Promise<void> {
     return http.put<void>(`${BASE}/schedules/order`, { deptId, employeeIds });
   },
 

@@ -4,8 +4,8 @@
  */
 
 export interface OrderableRow {
-  id: number;
-  deptId: number | null;
+  id: string;
+  deptId: string | null;
 }
 
 /**
@@ -14,8 +14,8 @@ export interface OrderableRow {
  */
 export function insertEmployee<T extends OrderableRow>(
   rows: T[],
-  fromId: number,
-  targetId: number,
+  fromId: string,
+  targetId: string,
   edge: 'before' | 'after',
 ): T[] {
   if (fromId === targetId) return rows;

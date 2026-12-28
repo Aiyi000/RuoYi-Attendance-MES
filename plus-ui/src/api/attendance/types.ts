@@ -2,7 +2,8 @@
  * 考勤插件前端契约类型（阶段 3a：排班/班次/考勤组/员工/节假日历）。
  *
  * 字段严格对齐后端 bootfather-module-attendance 的 model/*View 与 *Command record：
- * LocalDate/LocalTime 以 ISO 字符串传输（yyyy-MM-dd / HH:mm:ss），id 为 number。
+ * LocalDate/LocalTime 以 ISO 字符串传输（yyyy-MM-dd / HH:mm:ss）；雪花 id 超 JS 安全整数，
+ * 后端 BigNumberSerializer 输出为 string，前端一律按 string 处理，禁止 Number(id)（丢精度）。
  */
 
 /** 员工扩展档案视图（EmployeeView）。 */
@@ -54,7 +55,7 @@ export interface ShiftSegment {
 
 /** 班次视图（ShiftView）。 */
 export interface AttShift {
-  id: number;
+  id: string;
   name: string;
   code: string;
   startTime: string | null;
@@ -65,14 +66,14 @@ export interface AttShift {
   color: string | null;
   enabled: boolean | null;
   allDepartments: boolean | null;
-  departmentIds: number[];
+  departmentIds: string[];
   segments: ShiftSegment[];
   remark: string | null;
 }
 
 /** 班次保存命令（SaveShiftCommand，工时/跨夜由服务端计算）。 */
 export interface SaveShiftPayload {
-  id?: number | null;
+  id?: string | null;
   name: string;
   code: string;
   startTime?: string | null;
@@ -81,7 +82,7 @@ export interface SaveShiftPayload {
   color?: string | null;
   enabled?: boolean | null;
   allDepartments?: boolean | null;
-  departmentIds?: number[];
+  departmentIds?: string[];
   segments?: Array<{ startTime: string; endTime: string }>;
   remark?: string | null;
 }
@@ -106,7 +107,7 @@ export interface AttGroup {
 
 /** 考勤组下拉选项（GroupOptionView，groupId 为 null 表示未分组）。 */
 export interface AttGroupOption {
-  groupId: number | null;
+  groupId: string | null;
   name: string;
   employeeCount: number;
 }
@@ -142,42 +143,42 @@ export interface SaveWorkCalendarDayPayload {
 
 /** 月排班表员工行（MonthGridView.EmployeeRow）。 */
 export interface MonthGridEmployee {
-  id: number;
+  id: string;
   name: string;
-  deptId: number | null;
+  deptId: string | null;
   deptName: string | null;
-  groupId: number | null;
+  groupId: string | null;
 }
 
 /** 月度排班表（MonthGridView，cells: employeeId -> 日期 -> shiftId）。 */
 export interface MonthGrid {
-  groupId: number | null;
+  groupId: string | null;
   year: number;
   month: number;
   days: string[];
   employees: MonthGridEmployee[];
   shifts: AttShift[];
-  cells: Record<string, Record<string, number>>;
+  cells: Record<string, Record<string, string>>;
 }
 
 /** 整月排班保存命令（SaveMonthGridCommand，groupId 为空=全部员工）。 */
 export interface SaveMonthGridPayload {
-  groupId: number | null;
+  groupId: string | null;
   year: number;
   month: number;
-  cells: Array<{ employeeId: number; date: string; shiftId: number | null }>;
+  cells: Array<{ employeeId: string; date: string; shiftId: string | null }>;
 }
 
 /** 整月排班保存结果（SaveMonthGridResult）。 */
 export interface SaveMonthGridResult {
-  groupId: number | null;
+  groupId: string | null;
   year: number;
   month: number;
   employees: number;
   schedules: number;
   changeCount: number;
   changes: Array<{
-    employeeId: number;
+    employeeId: string;
     employeeName: string;
     deptName: string | null;
     date: string;

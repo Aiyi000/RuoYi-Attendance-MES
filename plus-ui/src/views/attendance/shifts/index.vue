@@ -22,7 +22,7 @@ interface SegmentForm {
 }
 
 const form = reactive<{
-  id: number | null;
+  id: string | null;
   name: string;
   code: string;
   segments: SegmentForm[];
@@ -30,7 +30,7 @@ const form = reactive<{
   color: string;
   enabled: boolean;
   allDepartments: boolean;
-  departmentIds: number[];
+  departmentIds: string[];
   remark: string;
 }>({
   id: null,
@@ -46,8 +46,8 @@ const form = reactive<{
 });
 
 const deptNameById = computed(() => {
-  const map = new Map<number, string>();
-  for (const dept of departments.value) map.set(dept.id, dept.deptName);
+  const map = new Map<string, string>();
+  for (const dept of departments.value) map.set(String(dept.id), dept.deptName);
   return map;
 });
 

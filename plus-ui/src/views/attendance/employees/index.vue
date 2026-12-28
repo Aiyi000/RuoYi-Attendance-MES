@@ -301,9 +301,9 @@ onMounted(() => {
             <el-select v-model="form.groupId" clearable class="w-full">
               <el-option
                 v-for="group in groupOptions.filter((g) => g.groupId !== null)"
-                :key="group.groupId as number"
+                :key="group.groupId as string"
                 :label="group.name"
-                :value="group.groupId as number"
+                :value="group.groupId as string"
               />
             </el-select>
           </el-form-item>

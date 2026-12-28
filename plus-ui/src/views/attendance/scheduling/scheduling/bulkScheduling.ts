@@ -3,9 +3,9 @@
  */
 
 export interface BulkCell {
-  employeeId: number;
+  employeeId: string;
   date: string;
-  shiftId: number | null;
+  shiftId: string | null;
 }
 
 export interface BulkPreview {
@@ -19,7 +19,7 @@ export interface BulkPreview {
 /** 预览一批格子应用后的影响：覆盖人数/格数/日期范围/实际改动（与现值不同的格）。 */
 export function previewBatch(
   cells: BulkCell[],
-  getShift: (employeeId: number, date: string) => number | null,
+  getShift: (employeeId: string, date: string) => string | null,
 ): BulkPreview {
   const dates = cells.map((cell) => cell.date).sort();
   return {

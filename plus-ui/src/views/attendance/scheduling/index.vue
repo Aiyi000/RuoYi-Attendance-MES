@@ -36,9 +36,7 @@ const canSeeAll = computed(() => isSuperAdmin.value || isHr.value);
 const groups = ref<AttGroupOption[]>([]);
 /** 考勤组选择：'all'=全部员工（后端 groupId 为空）；'-1'=未分组；其余数字字符串=具体组。 */
 const groupKey = ref<string>('all');
-const groupId = computed<number | null>(() =>
-  groupKey.value === 'all' ? null : Number(groupKey.value),
-);
+const groupId = computed<string | null>(() => (groupKey.value === 'all' ? null : groupKey.value));
 
 function currentMonth(): string {
   const now = new Date();
@@ -50,7 +48,7 @@ const calendar = ref<Record<string, WorkCalendarDay>>({});
 const employees = ref<MonthGridEmployee[]>([]);
 const shifts = ref<AttShift[]>([]);
 /** employeeId -> { date: shiftId }，无排班 = 休息。 */
-const grid = ref<Record<number, Record<string, number>>>({});
+const grid = ref<Record<string, Record<string, string>>>({});
 const snapshot = ref('{}');
 const msg = ref('');
 const busy = ref('');
@@ -66,7 +64,7 @@ const dragging = ref(false);
 const dragMoved = ref(false);
 const lastAnchor = ref<string | null>(null);
 const togglePending = ref<string | null>(null);
-const popup = ref<{ visible: boolean; x: number; y: number; empId: number | null; date: string }>({
+const popup = ref<{ visible: boolean; x: number; y: number; empId: string | null; date: string }>({
   visible: false,
   x: 0,
   y: 0,
@@ -79,14 +77,14 @@ let popupTrigger: HTMLElement | null = null;
 type BulkModeId = 'employee' | 'date' | 'selection' | 'week';
 const bulkMode = ref<BulkModeId>('employee');
 const bulkTools = ref<HTMLDetailsElement | null>(null);
-const rowEmpId = ref<number | ''>('');
-const rowShiftId = ref<number | '' | null>(null);
+const rowEmpId = ref<string | ''>('');
+const rowShiftId = ref<string | '' | null>(null);
 const rowStart = ref('');
 const rowEnd = ref('');
 const rowSkipRest = ref(true);
 const colDate = ref('');
-const colShiftId = ref<number | '' | null>(null);
-const batchShiftId = ref<number | '' | null>(null);
+const colShiftId = ref<string | '' | null>(null);
+const batchShiftId = ref<string | '' | null>(null);
 const copyWeekStart = ref('');
 
 const bulkModes = computed<Array<{ id: BulkModeId; label: string; hint: string }>>(() => [
@@ -116,12 +114,12 @@ const bulkTool = computed(
 );
 
 const shiftsById = computed(() => {
-  const map = new Map<number, AttShift>();
+  const map = new Map<string, AttShift>();
   for (const shift of shifts.value) map.set(shift.id, shift);
   return map;
 });
 /** 某员工可用班次：全部部门可用，或明确分配给了该员工所在部门（departmentIds 口径）。 */
-function shiftsForEmp(empId: number | null): AttShift[] {
+function shiftsForEmp(empId: string | null): AttShift[] {
   const emp = employees.value.find((e) => e.id === empId);
   if (!emp) return shifts.value;
   return shifts.value.filter(
@@ -129,15 +127,15 @@ function shiftsForEmp(empId: number | null): AttShift[] {
   );
 }
 /** 一批部门都可用的班次（取交集）：批量工具下拉用。 */
-function shiftsForDepts(deptIds: Array<number | null>): AttShift[] {
-  const ids = [...new Set(deptIds.filter((id): id is number => id !== null))];
+function shiftsForDepts(deptIds: Array<string | null>): AttShift[] {
+  const ids = [...new Set(deptIds.filter((id): id is string => id !== null))];
   if (!ids.length) return shifts.value;
   return shifts.value.filter(
     (s) => s.allDepartments || ids.every((id) => (s.departmentIds ?? []).includes(id)),
   );
 }
 const selectedEmps = computed(() => [
-  ...new Set([...selected.value].map((key) => Number(key.split('|')[0]))),
+  ...new Set([...selected.value].map((key) => key.split('|')[0] as string)),
 ]);
 const batchShifts = computed(() =>
   shiftsForDepts(selectedEmps.value.map((id) => employees.value.find((e) => e.id === id)?.deptId ?? null)),
@@ -154,8 +152,8 @@ const orderDirty = computed(() =>
 );
 const employeeById = computed(() => new Map(employees.value.map((e) => [e.id, e])));
 const orderNeighbors = computed(() => {
-  const result = new Map<number, { previous?: number; next?: number }>();
-  const lastByDept = new Map<number | null, number>();
+  const result = new Map<string, { previous?: string; next?: string }>();
+  const lastByDept = new Map<string | null, string>();
   for (const emp of employees.value) {
     const previous = lastByDept.get(emp.deptId);
     result.set(emp.id, { previous, next: undefined });
@@ -167,7 +165,7 @@ const orderNeighbors = computed(() => {
   }
   return result;
 });
-const sameDepartment = (from: number, to: number): boolean =>
+const sameDepartment = (from: string, to: string): boolean =>
   employeeById.value.get(from)?.deptId === employeeById.value.get(to)?.deptId;
 const {
   sourceId: dragEmpId,
@@ -181,7 +179,7 @@ const {
   else msg.value = t('attendance.scheduling.crossDeptOrder');
 });
 
-function moveEmployee(from: number, to: number, edge: 'before' | 'after'): void {
+function moveEmployee(from: string, to: string, edge: 'before' | 'after'): void {
   if (!canEdit.value) return;
   const reordered = insertEmployee(employees.value, from, to, edge);
   if (reordered === employees.value) return;
@@ -198,7 +196,11 @@ async function saveOrder(): Promise<void> {
   if (!canEdit.value || !orderDirty.value) return;
   busy.value = 'order';
   try {
-    const all = await attendanceApi.listEmployees();
+    const all = (await attendanceApi.listEmployees()).map((emp) => ({
+      ...emp,
+      id: String(emp.id),
+      deptId: emp.deptId === null ? null : String(emp.deptId),
+    }));
     const changedDeptIds = new Set(
       employees.value
         .filter((emp, i) => emp.id !== savedRows.value[i]?.id)
@@ -262,18 +264,18 @@ const dayColumns = computed(() =>
     };
   }),
 );
-function totalHours(empId: number): number {
+function totalHours(empId: string): number {
   let total = 0;
   for (const shiftId of Object.values(grid.value[empId] ?? {})) {
     total += shiftsById.value.get(shiftId)?.workHours ?? 0;
   }
   return Math.round(total * 100) / 100;
 }
-const cellKey = (empId: number, date: string): string => `${empId}|${date}`;
-function getShift(empId: number, date: string): number | null {
+const cellKey = (empId: string, date: string): string => `${empId}|${date}`;
+function getShift(empId: string, date: string): string | null {
   return grid.value[empId]?.[date] ?? null;
 }
-function shiftLabelOf(shiftId: number | null): string {
+function shiftLabelOf(shiftId: string | null): string {
   return shiftId ? (shiftsById.value.get(shiftId)?.name ?? '') : t('attendance.rest');
 }
 function markClean(): void {
@@ -284,7 +286,7 @@ async function loadGroups(): Promise<void> {
   const options = await attendanceApi.listGroupOptions();
   // 未分组选项 groupId=null 映射为后端 -1 口径（阶段 3b 后端已补显式参数）
   groups.value = options.map((option) =>
-    option.groupId === null ? { ...option, groupId: -1 } : option,
+    option.groupId === null ? { ...option, groupId: '-1' } : option,
   );
   if (groups.value.length && !groups.value.some((g) => String(g.groupId) === groupKey.value)) {
     // 部门负责人默认选第一个组；超管/人事停在「全部员工」，员工只看自己也用全部口径
@@ -306,13 +308,13 @@ async function loadGrid(): Promise<void> {
   days.value = data.days;
   employees.value = data.employees;
   shifts.value = data.shifts;
-  const nextGrid: Record<number, Record<string, number>> = {};
+  const nextGrid: Record<string, Record<string, string>> = {};
   for (const emp of employees.value) nextGrid[emp.id] = {};
   for (const [empId, cells] of Object.entries(data.cells)) {
-    const id = Number(empId);
+    const id = empId;
     if (!nextGrid[id]) nextGrid[id] = {};
     for (const [date, shiftId] of Object.entries(cells)) {
-      if (shiftId != null) (nextGrid[id] as Record<string, number>)[date] = shiftId;
+      if (shiftId != null) (nextGrid[id] as Record<string, string>)[date] = shiftId;
     }
   }
   grid.value = nextGrid;
@@ -398,7 +400,7 @@ function jumpToDate(): void {
   });
 }
 
-function rectKeys(empId1: number, date1: string, empId2: number, date2: string): Set<string> {
+function rectKeys(empId1: string, date1: string, empId2: string, date2: string): Set<string> {
   const empIds = employees.value.map((emp) => emp.id);
   const e1 = empIds.indexOf(empId1);
   const e2 = empIds.indexOf(empId2);
@@ -408,13 +410,13 @@ function rectKeys(empId1: number, date1: string, empId2: number, date2: string):
   if (e1 < 0 || e2 < 0 || d1 < 0 || d2 < 0) return sel;
   for (let i = Math.min(e1, e2); i <= Math.max(e1, e2); i++) {
     for (let j = Math.min(d1, d2); j <= Math.max(d1, d2); j++) {
-      sel.add(cellKey(empIds[i] as number, days.value[j] as string));
+      sel.add(cellKey(empIds[i] as string, days.value[j] as string));
     }
   }
   return sel;
 }
 
-function openBatchPopup(empId: number | null, date: string, event?: MouseEvent): void {
+function openBatchPopup(empId: string | null, date: string, event?: MouseEvent): void {
   popupTrigger = event?.detail === 0 ? (event.currentTarget as HTMLElement) : null;
   const box = popupTrigger?.getBoundingClientRect();
   const x = box ? box.left : (event?.clientX ?? 16);
@@ -431,7 +433,7 @@ function openBatchPopup(empId: number | null, date: string, event?: MouseEvent):
   }
 }
 
-function onCellClickRangeMode(empId: number, date: string, event: MouseEvent): void {
+function onCellClickRangeMode(empId: string, date: string, event: MouseEvent): void {
   const key = cellKey(empId, date);
   if (!rangeStart.value) {
     rangeStart.value = key;
@@ -440,13 +442,13 @@ function onCellClickRangeMode(empId: number, date: string, event: MouseEvent): v
     return;
   }
   const [sEmp, sDate] = rangeStart.value.split('|') as [string, string];
-  selected.value = rectKeys(Number(sEmp), sDate, empId, date);
+  selected.value = rectKeys(sEmp, sDate, empId, date);
   rangeStart.value = null;
   msg.value = t('attendance.scheduling.selectedHint', { count: selected.value.size });
   openBatchPopup(empId, date, event);
 }
 
-function onCellMouseDown(empId: number, date: string, event: MouseEvent): void {
+function onCellMouseDown(empId: string, date: string, event: MouseEvent): void {
   if (!canEdit.value || event.button !== 0) return;
   if (rangeMode.value) {
     onCellClickRangeMode(empId, date, event);
@@ -454,7 +456,7 @@ function onCellMouseDown(empId: number, date: string, event: MouseEvent): void {
   }
   if (event.shiftKey && lastAnchor.value) {
     const [aEmp, aDate] = lastAnchor.value.split('|') as [string, string];
-    selected.value = rectKeys(Number(aEmp), aDate, empId, date);
+    selected.value = rectKeys(aEmp, aDate, empId, date);
     msg.value = t('attendance.scheduling.selectedHint', { count: selected.value.size });
     openBatchPopup(empId, date, event);
     return;
@@ -476,10 +478,10 @@ function onCellMouseDown(empId: number, date: string, event: MouseEvent): void {
   selected.value = new Set([key]);
 }
 
-function onCellMouseEnter(empId: number, date: string): void {
+function onCellMouseEnter(empId: string, date: string): void {
   if (!dragging.value || rangeMode.value || !dragAnchor.value) return;
   const [aEmp, aDate] = dragAnchor.value.split('|') as [string, string];
-  const sel = rectKeys(Number(aEmp), aDate, empId, date);
+  const sel = rectKeys(aEmp, aDate, empId, date);
   if (sel.size > 1) {
     dragMoved.value = true;
     togglePending.value = null;
@@ -487,7 +489,7 @@ function onCellMouseEnter(empId: number, date: string): void {
   selected.value = sel;
 }
 
-function onCellMouseUp(empId: number, date: string, event: MouseEvent): void {
+function onCellMouseUp(empId: string, date: string, event: MouseEvent): void {
   if (!dragging.value) return;
   dragging.value = false;
   if (togglePending.value && !dragMoved.value) {
@@ -511,7 +513,7 @@ function onCellMouseUp(empId: number, date: string, event: MouseEvent): void {
   openBatchPopup(empId, date, event);
 }
 
-function activateDate(empId: number, date: string, event: MouseEvent): void {
+function activateDate(empId: string, date: string, event: MouseEvent): void {
   if (event.detail !== 0 || !canEdit.value) return;
   if (rangeMode.value) {
     onCellClickRangeMode(empId, date, event);
@@ -523,7 +525,7 @@ function activateDate(empId: number, date: string, event: MouseEvent): void {
   openBatchPopup(empId, date, event);
 }
 
-function navigateDate(empId: number, date: string, event: KeyboardEvent): void {
+function navigateDate(empId: string, date: string, event: KeyboardEvent): void {
   const directions: Record<string, [number, number]> = {
     ArrowLeft: [0, -1],
     ArrowRight: [0, 1],
@@ -564,7 +566,7 @@ function readonlyMessage(): string {
     ? t('attendance.scheduling.readonlyStaff')
     : t('attendance.scheduling.readonlyHr');
 }
-function toggleRow(empId: number, event: MouseEvent): void {
+function toggleRow(empId: string, event: MouseEvent): void {
   if (!canWrite.value) {
     msg.value = readonlyMessage();
     return;
@@ -599,7 +601,7 @@ function toggleColumn(date: string, event: MouseEvent): void {
   }
 }
 
-const bulkShift = computed<number | '' | null>({
+const bulkShift = computed<string | '' | null>({
   get: () =>
     bulkMode.value === 'employee'
       ? rowShiftId.value
@@ -624,7 +626,7 @@ const copyWeeks = computed(() => days.value.filter((date) => weekPairs(days.valu
 interface BulkPlan {
   hint?: string;
   label?: string;
-  shiftId?: number | null;
+  shiftId?: string | null;
   employeeCount?: number;
   cellCount?: number;
   from?: string;
@@ -653,7 +655,7 @@ const bulkPlan = computed<BulkPlan>(() => {
       shiftId: null,
     };
   }
-  let targets: Array<{ employeeId: number; date: string }>;
+  let targets: Array<{ employeeId: string; date: string }>;
   if (mode === 'employee') {
     const from = days.value.indexOf(rowStart.value);
     const to = days.value.indexOf(rowEnd.value);
@@ -674,7 +676,7 @@ const bulkPlan = computed<BulkPlan>(() => {
     if (!selected.value.size) return { hint: t('attendance.scheduling.planSelectCells') };
     targets = [...selected.value].map((key) => {
       const [id, date] = key.split('|') as [string, string];
-      return { employeeId: Number(id), date };
+      return { employeeId: id, date };
     });
   }
   if (!targets.length) return { hint: t('attendance.scheduling.planNoDates') };
@@ -733,13 +735,13 @@ function closePopup(): void {
   popupTrigger?.focus({ preventScroll: true });
   popupTrigger = null;
 }
-function applyPopup(shiftId: number | null): void {
+function applyPopup(shiftId: string | null): void {
   if (popup.value.empId === null) return;
   const key = cellKey(popup.value.empId, popup.value.date);
   const targets = selected.value.has(key) && selected.value.size > 1 ? [...selected.value] : [key];
   for (const target of targets) {
     const [empId, date] = target.split('|') as [string, string];
-    const row = grid.value[Number(empId)];
+    const row = grid.value[empId];
     if (!row) continue;
     if (shiftId) row[date] = shiftId;
     else delete row[date];
@@ -779,7 +781,7 @@ async function save(): Promise<void> {
   busy.value = 'schedule';
   try {
     const [year, month] = monthStr.value.split('-').map(Number) as [number, number];
-    const cells: Array<{ employeeId: number; date: string; shiftId: number }> = [];
+    const cells: Array<{ employeeId: string; date: string; shiftId: string }> = [];
     for (const emp of employees.value) {
       for (const [date, shiftId] of Object.entries(grid.value[emp.id] ?? {})) {
         cells.push({ employeeId: emp.id, date, shiftId });
@@ -855,7 +857,7 @@ onUnmounted(() => {
           />
           <el-option
             v-for="group in groups"
-            :key="group.groupId as number"
+            :key="group.groupId as string"
             :value="String(group.groupId)"
             :label="
               t('attendance.scheduling.groupOption', {
@@ -1214,7 +1216,7 @@ onUnmounted(() => {
                       :aria-label="t('attendance.scheduling.moveUp', { name: emp.name })"
                       :disabled="Boolean(busy) || orderNeighbors.get(emp.id)?.previous == null"
                       @click="
-                        moveEmployee(emp.id, orderNeighbors.get(emp.id)?.previous as number, 'before')
+                        moveEmployee(emp.id, orderNeighbors.get(emp.id)?.previous as string, 'before')
                       "
                     >
                       <ArrowUp aria-hidden="true" />
@@ -1225,7 +1227,7 @@ onUnmounted(() => {
                       :aria-label="t('attendance.scheduling.moveDown', { name: emp.name })"
                       :disabled="Boolean(busy) || orderNeighbors.get(emp.id)?.next == null"
                       @click="
-                        moveEmployee(emp.id, orderNeighbors.get(emp.id)?.next as number, 'after')
+                        moveEmployee(emp.id, orderNeighbors.get(emp.id)?.next as string, 'after')
                       "
                     >
                       <ArrowDown aria-hidden="true" />
@@ -1247,7 +1249,7 @@ onUnmounted(() => {
                   getShift(emp.id, day.date)
                     ? {
                         '--shift-color':
-                          shiftsById.get(getShift(emp.id, day.date) as number)?.color || '#0f766e',
+                          shiftsById.get(getShift(emp.id, day.date) as string)?.color || '#0f766e',
                       }
                     : {}
                 "

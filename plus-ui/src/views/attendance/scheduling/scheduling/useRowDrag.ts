@@ -6,13 +6,13 @@ import { onBeforeUnmount, shallowRef, type Ref, type ShallowRef } from 'vue';
  */
 
 export interface RowDropTarget {
-  id: number;
+  id: string;
   edge: 'before' | 'after';
   allowed: boolean;
 }
 
 interface PointerState {
-  id: number;
+  id: string;
   handle: HTMLElement;
   pointerId: number;
   startX: number;
@@ -22,9 +22,9 @@ interface PointerState {
 }
 
 export interface UseRowDrag {
-  sourceId: ShallowRef<number | null>;
+  sourceId: ShallowRef<string | null>;
   target: ShallowRef<RowDropTarget | null>;
-  start: (id: number, event: PointerEvent) => void;
+  start: (id: string, event: PointerEvent) => void;
   move: (event: PointerEvent) => void;
   finish: (event: PointerEvent) => void;
   cancel: () => boolean;
@@ -32,15 +32,15 @@ export interface UseRowDrag {
 
 export function useRowDrag(
   viewport: Ref<HTMLElement | null>,
-  sameDepartment: (fromId: number, toId: number) => boolean,
-  onDrop: (fromId: number, drop: RowDropTarget) => void,
+  sameDepartment: (fromId: string, toId: string) => boolean,
+  onDrop: (fromId: string, drop: RowDropTarget) => void,
 ): UseRowDrag {
-  const sourceId = shallowRef<number | null>(null);
+  const sourceId = shallowRef<string | null>(null);
   const target = shallowRef<RowDropTarget | null>(null);
   let pointer: PointerState | null = null;
   let frame = 0;
 
-  function start(id: number, event: PointerEvent): void {
+  function start(id: string, event: PointerEvent): void {
     if (!event.isPrimary || event.button !== 0 || pointer) return;
     const handle = event.currentTarget as HTMLElement;
     handle.setPointerCapture(event.pointerId);
@@ -61,7 +61,7 @@ export function useRowDrag(
       .elementFromPoint(pointer.x, pointer.y)
       ?.closest<HTMLElement>('tr[data-employee-id]');
     if (!row || !viewport.value.contains(row)) return null;
-    const id = Number(row.dataset.employeeId);
+    const id = row.dataset.employeeId as string;
     if (id === pointer.id) return null;
     const box = row.getBoundingClientRect();
     return {
