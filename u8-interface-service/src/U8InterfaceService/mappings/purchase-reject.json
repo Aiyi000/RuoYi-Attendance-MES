@@ -1,0 +1,61 @@
+{
+  "_comment": "采购拒收单字段映射。target 为占位口径，联调时按单据模板核实；拒收原因等必填项在此增删。",
+  "addMethod": "Add",
+  "auditMethod": "Audit",
+  "body": [
+    {
+      "required": true,
+      "source": "invCode",
+      "target": "cInvCode",
+      "type": "string"
+    },
+    {
+      "required": true,
+      "source": "qty",
+      "target": "iQuantity",
+      "type": "decimal"
+    },
+    {
+      "required": false,
+      "source": "sourceOrderNo",
+      "target": "cPOID",
+      "type": "string"
+    },
+    {
+      "required": false,
+      "source": "sourceLineNo",
+      "target": "iPOsID",
+      "type": "int"
+    }
+  ],
+  "head": [
+    {
+      "required": true,
+      "source": "vendorCode",
+      "target": "cVenCode",
+      "type": "string"
+    },
+    {
+      "required": true,
+      "source": "today",
+      "target": "dDate",
+      "type": "date"
+    },
+    {
+      "required": false,
+      "source": "operator",
+      "target": "cMaker",
+      "type": "string"
+    },
+    {
+      "required": false,
+      "source": "bizNo",
+      "target": "cMemo",
+      "type": "string"
+    }
+  ],
+  "interfaceCode": "PURCHASE_REJECT_ADD",
+  "loginMethod": "Login",
+  "progIdKey": "PurchaseReject",
+  "voucherNoProperty": "VoucherNo"
+}

@@ -1,0 +1,61 @@
+{
+  "_comment": "产成品入库单字段映射。仓库 cWhCode 必填，来源为生产订单号；target 为占位口径，联调时按单据模板核实（部门/收发类别等必填项在此增删）。",
+  "addMethod": "Add",
+  "auditMethod": "Audit",
+  "body": [
+    {
+      "required": true,
+      "source": "invCode",
+      "target": "cInvCode",
+      "type": "string"
+    },
+    {
+      "required": true,
+      "source": "qty",
+      "target": "iQuantity",
+      "type": "decimal"
+    },
+    {
+      "required": false,
+      "source": "sourceOrderNo",
+      "target": "cMoCode",
+      "type": "string"
+    },
+    {
+      "required": false,
+      "source": "sourceLineNo",
+      "target": "iMoSeq",
+      "type": "int"
+    }
+  ],
+  "head": [
+    {
+      "required": true,
+      "source": "whCode",
+      "target": "cWhCode",
+      "type": "string"
+    },
+    {
+      "required": true,
+      "source": "today",
+      "target": "dDate",
+      "type": "date"
+    },
+    {
+      "required": false,
+      "source": "operator",
+      "target": "cMaker",
+      "type": "string"
+    },
+    {
+      "required": false,
+      "source": "bizNo",
+      "target": "cMemo",
+      "type": "string"
+    }
+  ],
+  "interfaceCode": "PRODUCT_IN_ADD",
+  "loginMethod": "Login",
+  "progIdKey": "ProductIn",
+  "voucherNoProperty": "VoucherNo"
+}

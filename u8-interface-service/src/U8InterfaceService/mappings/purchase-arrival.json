@@ -1,0 +1,61 @@
+{
+  "_comment": "采购到货单字段映射。target 为 U8 单据字段名占位口径，联调时按工厂单据模板逐项核实（部门/业务员/税率等必填项在此增删，改 JSON 不改代码）。cMemo 写协同平台业务单号供对账追溯。",
+  "addMethod": "Add",
+  "auditMethod": "Audit",
+  "body": [
+    {
+      "required": true,
+      "source": "invCode",
+      "target": "cInvCode",
+      "type": "string"
+    },
+    {
+      "required": true,
+      "source": "qty",
+      "target": "iQuantity",
+      "type": "decimal"
+    },
+    {
+      "required": false,
+      "source": "sourceOrderNo",
+      "target": "cPOID",
+      "type": "string"
+    },
+    {
+      "required": false,
+      "source": "sourceLineNo",
+      "target": "iPOsID",
+      "type": "int"
+    }
+  ],
+  "head": [
+    {
+      "required": true,
+      "source": "vendorCode",
+      "target": "cVenCode",
+      "type": "string"
+    },
+    {
+      "required": true,
+      "source": "today",
+      "target": "dDate",
+      "type": "date"
+    },
+    {
+      "required": false,
+      "source": "operator",
+      "target": "cMaker",
+      "type": "string"
+    },
+    {
+      "required": false,
+      "source": "bizNo",
+      "target": "cMemo",
+      "type": "string"
+    }
+  ],
+  "interfaceCode": "PURCHASE_ARRIVAL_ADD",
+  "loginMethod": "Login",
+  "progIdKey": "PurchaseArrival",
+  "voucherNoProperty": "VoucherNo"
+}

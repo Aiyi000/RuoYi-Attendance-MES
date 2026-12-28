@@ -21,7 +21,9 @@ import java.util.Map;
  * BAD_REQUEST/NOT_IMPLEMENTED/U8_ERROR/INTERNAL。读：源单 POST /api/Sys/SqlQuery（body 带
  * interfaceCode 区分采购/生产订单），主数据 GET /api/Vendor|Inventory|Warehouse/Get、
  * 现存量 GET /api/Inventory/GetCurrentStock（query 带 accountSet/u8Account）；
- * 写：POST /api/*Voucher/Add。鉴权头 X-Api-Key。
+ * 写：POST /api/*Voucher/Add。鉴权头 X-Api-Key（网关亦接受 X-U8-Token），
+ * 回写另带幂等头 X-Idempotency-Key（body idempotentKey 同值兜底）。
+ * 网关为 .NET Framework 4.8 x86 OWIN 自宿主（U8 VB6 COM 为 32 位 STA 组件）。
  */
 @Component
 @ConditionalOnProperty(prefix = "mes.u8", name = "mode", havingValue = "http")
@@ -147,6 +149,8 @@ public class HttpU8Client implements U8Client {
         try {
             Map<?, ?> resp = restClient.post().uri(path)
                 .contentType(MediaType.APPLICATION_JSON)
+                // 幂等键双通道：头 X-Idempotency-Key（网关优先）+ body idempotentKey（兜底兼容）
+                .header("X-Idempotency-Key", request.idempotentKey())
                 .body(Map.of(
                     "interfaceCode", request.interfaceCode(),
                     "idempotentKey", request.idempotentKey(),

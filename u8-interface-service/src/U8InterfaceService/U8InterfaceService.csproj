@@ -1,20 +1,62 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
-  <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <RootNamespace>U8InterfaceService</RootNamespace>
-    <!-- 部署形态：Windows 服务或 IIS 托管（二选一，见 README）。UseWindowsService 需对应包，默认注释。 -->
-  </PropertyGroup>
-  <ItemGroup>
-    <!-- 只读 SQL 访问账套。U8 服务器无外网时需预先把 NuGet 包带入离线源（见 README）。 -->
-    <PackageReference Include="Microsoft.Data.SqlClient" Version="5.2.2" />
-    <!-- 若以 Windows 服务运行，取消下一行注释并在 Program.cs 启用 UseWindowsService() -->
-    <!-- <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="8.0.1" /> -->
-  </ItemGroup>
+<Project Sdk="Microsoft.NET.Sdk">
   <!--
-    U8 CO/UBAPI 组件引用（联调时在 U8 应用服务器上按实际版本添加，勿在本机猜路径）：
-    常见为 U8 安装目录下的 Interop.*.dll（如 UFIDA.U8.* / U8API*），或以 COM 引用方式添加。
-    添加后实现 Services/CoU8VoucherWriter.cs 中的 TODO，骨架阶段不引用，避免假装已联调。
+    U8 接口网关：.NET Framework 4.8 + x86（硬性要求，不是偏好）。
+    原因：U8 的 CO/UBAPI 业务组件是 VB6 写的 32 位 COM 组件，64 位进程根本加载不了；
+    .NET 8 也不支持 COM 的 STA 套间与 VB6 DOM 对象。所以宿主必须是 net48/x86，
+    与商用网关（EFWebService 等）同口径。Java 侧只认 HTTP 契约，不受影响。
+    部署形态：OWIN 自宿主单 exe（控制台或 Windows 服务），也可放 IIS（见 README）。
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x86</PlatformTarget>
+    <Prefer32Bit>true</Prefer32Bit>
+    <LangVersion>7.3</LangVersion>
+    <RootNamespace>U8InterfaceService</RootNamespace>
+    <AssemblyName>U8InterfaceService</AssemblyName>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 框架引用（net48 自带；System.Data.SqlClient 读账套、ServiceProcess 跑 Windows 服务） -->
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Configuration" />
+    <Reference Include="System.ServiceProcess" />
+    <Reference Include="Microsoft.CSharp" /><!-- dynamic 晚绑定 COM 需要 -->
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- OWIN 自宿主 + WebApi（REST 入口）；版本为 net48 经典组合，勿升级到 ASP.NET Core -->
+    <PackageReference Include="Microsoft.Owin.Hosting" Version="4.2.2" />
+    <PackageReference Include="Microsoft.Owin.Host.HttpListener" Version="4.2.2" />
+    <PackageReference Include="Microsoft.AspNet.WebApi.Owin" Version="5.2.9" />
+    <PackageReference Include="Microsoft.AspNet.WebApi.Core" Version="5.2.9" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <!-- Swagger 文档端点 /swagger（Swashbuckle for WebApi 5.x） -->
+    <PackageReference Include="Swashbuckle.Core" Version="5.6.0" />
+    <!-- 无 VS 目标包的机器（如 CI/Linux）也能编译 net48；不随产物分发 -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="All" />
+    <!--
+      单文件部署（可选）：取消下面两行注释并添加 FodyWeavers.xml（内容见 README），
+      Costura.Fody 会把所有依赖 DLL 内嵌进 exe，部署只拷一个文件 + App.config + mappings/。
+      默认关闭：单文件会让排障时看不到依赖版本，且首次启动解包到临时目录，内网杀毒软件可能拦截。
+    <PackageReference Include="Fody" Version="6.8.0" PrivateAssets="All" />
+    <PackageReference Include="Costura.Fody" Version="5.7.0" PrivateAssets="All" />
+    -->
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 单据字段映射配置（ConvertVBDom 映射表驱动），随 exe 一起部署，可在服务器上改后重启生效 -->
+    <Content Include="mappings\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <!--
+    U8 CO/UBAPI 组件不做编译期引用：走 ProgID 晚绑定（dynamic），
+    这样没有 U8 的机器也能编译、mock 模式也能跑；ProgID 在 App.config 配置，联调时核实填写。
   -->
 </Project>

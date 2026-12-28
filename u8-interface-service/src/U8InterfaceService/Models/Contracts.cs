@@ -1,65 +1,147 @@
-namespace U8InterfaceService.Models;
+using System.Collections.Generic;
 
-/// <summary>
-/// 统一响应信封，与 Java HttpU8Client 三方对齐（设计文档 §6）：
-/// { success, code, message, data, voucherNo }。
-/// code：OK 成功 / MOCK 模拟成功（MockMode）/ UNAUTHORIZED 鉴权失败 / BAD_REQUEST 入参错误 /
-/// NOT_IMPLEMENTED 未联调（CO 未实现、销售类二期）/ U8_ERROR U8 侧业务错误 / INTERNAL 服务内部错误。
-/// 失败一律 success=false，绝不假装成功。
-/// </summary>
-public sealed record ApiEnvelope(bool Success, string Code, string Message, object? Data = null, string? VoucherNo = null)
+namespace U8InterfaceService.Models
 {
-    public static ApiEnvelope Ok(object? data = null, string? voucherNo = null) => new(true, "OK", "OK", data, voucherNo);
-    public static ApiEnvelope Mock(object? data = null, string? voucherNo = null) =>
-        new(true, "MOCK", "模拟模式返回，非真实 U8 单据", data, voucherNo);
-    public static ApiEnvelope Fail(string code, string message) => new(false, code, message);
-}
+    /// <summary>
+    /// 统一响应信封，与 Java HttpU8Client 三方对齐（设计文档 §6），本次网关升级不改契约：
+    /// { success, code, message, data, voucherNo }，JSON camelCase（Newtonsoft 契约解析器）。
+    /// code：OK / MOCK（模拟）/ UNAUTHORIZED / BAD_REQUEST / NOT_IMPLEMENTED（未联调）/
+    /// U8_ERROR（U8 业务错误）/ INTERNAL。失败一律 success=false，绝不假装成功。
+    /// </summary>
+    public sealed class ApiEnvelope
+    {
+        public bool Success { get; set; }
+        public string Code { get; set; }
+        public string Message { get; set; }
+        public object Data { get; set; }
+        public string VoucherNo { get; set; }
 
-/// <summary>POST /api/Sys/Test 与 /api/Sys/SqlQuery 的公共入参（Java 侧发送）。</summary>
-public sealed class SysRequest
-{
-    public string InterfaceCode { get; set; } = "";
-    public string AccountSet { get; set; } = "";
-    public string U8Account { get; set; } = "";
-    // SqlQuery 可选过滤（增量同步水位等，联调时按口径启用）
-    public string? DateFrom { get; set; }
-    public string? DateTo { get; set; }
-    public string? VendorCode { get; set; }
-}
+        public static ApiEnvelope Ok(object data = null, string voucherNo = null)
+        {
+            return new ApiEnvelope { Success = true, Code = "OK", Message = "OK", Data = data, VoucherNo = voucherNo };
+        }
 
-/// <summary>回写请求（Java WritebackService 组装，字段与 U8Data.WritebackRequest 对齐）。</summary>
-public sealed class WritebackRequest
-{
-    public string InterfaceCode { get; set; } = "";
-    /// <summary>幂等键（bizType:bizId）：防重复生单最后一道闸，先查已生成再写。</summary>
-    public string IdempotentKey { get; set; } = "";
-    public string AccountSet { get; set; } = "";
-    public string U8Account { get; set; } = "";
-    /// <summary>本系统业务单号（收货单/入库记录等），建议写入 U8 单据备注/自定义项供对账追溯。</summary>
-    public string BizNo { get; set; } = "";
-    public string VendorCode { get; set; } = "";
-    public string WhCode { get; set; } = "";
-    public List<WritebackLine> Lines { get; set; } = new();
-}
+        public static ApiEnvelope Mock(object data = null, string voucherNo = null)
+        {
+            return new ApiEnvelope { Success = true, Code = "MOCK", Message = "模拟模式返回，非真实 U8 单据", Data = data, VoucherNo = voucherNo };
+        }
 
-public sealed class WritebackLine
-{
-    public string InvCode { get; set; } = "";
-    public decimal Qty { get; set; }
-    /// <summary>来源单号（采购订单号/生产订单号），CO 生单引用源单行。</summary>
-    public string? SourceOrderNo { get; set; }
-    public int? SourceLineNo { get; set; }
-}
+        public static ApiEnvelope Fail(string code, string message)
+        {
+            return new ApiEnvelope { Success = false, Code = code, Message = message };
+        }
+    }
 
-// ---- 读同步 DTO（字段名与 Java U8Data 记录一一对应，JSON camelCase）----
-public sealed record VendorDto(string VendorCode, string Name, string? Contact, string? Phone);
-public sealed record MaterialDto(string InvCode, string Name, string? Spec, string? Unit);
-public sealed record WarehouseDto(string WhCode, string Name);
-public sealed record DepartmentDto(string DeptCode, string Name);
-public sealed record StockDto(string InvCode, string WhCode, decimal Qty);
-public sealed record PurchaseOrderDto(string U8OrderNo, string OrderType, string VendorCode, string? VendorName,
-    string? OrderDate, List<PurchaseOrderLineDto> Lines);
-public sealed record PurchaseOrderLineDto(int LineNo, string InvCode, string? InvName, string? Spec, string? Unit,
-    decimal Qty, string? PlanDate);
-public sealed record ProductionOrderDto(string U8OrderNo, string InvCode, string? InvName, string? Spec, string? Unit,
-    decimal PlanQty, string? WhCode, string? PlanStartDate, string? PlanFinishDate);
+    /// <summary>POST /api/Sys/Test 与 /api/Sys/SqlQuery 的公共入参（Java 侧发送）。</summary>
+    public sealed class SysRequest
+    {
+        public string InterfaceCode { get; set; }
+        public string AccountSet { get; set; }
+        public string U8Account { get; set; }
+        // SqlQuery 可选过滤（增量同步水位等，联调时按口径启用）
+        public string DateFrom { get; set; }
+        public string DateTo { get; set; }
+        public string VendorCode { get; set; }
+    }
+
+    /// <summary>
+    /// 回写请求（Java WritebackService 组装，字段与 U8Data.WritebackRequest 对齐）。
+    /// 幂等键双通道：请求头 X-Idempotency-Key 优先，body idempotentKey 兜底（兼容旧 Java）。
+    /// </summary>
+    public sealed class WritebackRequest
+    {
+        public string InterfaceCode { get; set; }
+        /// <summary>幂等键（bizType:bizId）：防重复生单最后一道闸，先查已生成再写。</summary>
+        public string IdempotentKey { get; set; }
+        public string AccountSet { get; set; }
+        public string U8Account { get; set; }
+        /// <summary>本系统业务单号，建议写入 U8 单据备注/自定义项供对账追溯（映射表 cMemo）。</summary>
+        public string BizNo { get; set; }
+        public string VendorCode { get; set; }
+        public string WhCode { get; set; }
+        public List<WritebackLine> Lines { get; set; }
+
+        public WritebackRequest() { Lines = new List<WritebackLine>(); }
+    }
+
+    public sealed class WritebackLine
+    {
+        public string InvCode { get; set; }
+        public decimal Qty { get; set; }
+        /// <summary>来源单号（采购订单号/生产订单号），CO 生单引用源单行。</summary>
+        public string SourceOrderNo { get; set; }
+        public int? SourceLineNo { get; set; }
+    }
+
+    // ---- 读同步 DTO（字段名与 Java U8Data 一一对应，JSON camelCase）----
+    public sealed class VendorDto
+    {
+        public string VendorCode { get; set; }
+        public string Name { get; set; }
+        public string Contact { get; set; }
+        public string Phone { get; set; }
+    }
+
+    public sealed class MaterialDto
+    {
+        public string InvCode { get; set; }
+        public string Name { get; set; }
+        public string Spec { get; set; }
+        public string Unit { get; set; }
+    }
+
+    public sealed class WarehouseDto
+    {
+        public string WhCode { get; set; }
+        public string Name { get; set; }
+    }
+
+    public sealed class DepartmentDto
+    {
+        public string DeptCode { get; set; }
+        public string Name { get; set; }
+    }
+
+    public sealed class StockDto
+    {
+        public string InvCode { get; set; }
+        public string WhCode { get; set; }
+        public decimal Qty { get; set; }
+    }
+
+    public sealed class PurchaseOrderDto
+    {
+        public string U8OrderNo { get; set; }
+        public string OrderType { get; set; }
+        public string VendorCode { get; set; }
+        public string VendorName { get; set; }
+        public string OrderDate { get; set; }
+        public List<PurchaseOrderLineDto> Lines { get; set; }
+
+        public PurchaseOrderDto() { Lines = new List<PurchaseOrderLineDto>(); }
+    }
+
+    public sealed class PurchaseOrderLineDto
+    {
+        public int LineNo { get; set; }
+        public string InvCode { get; set; }
+        public string InvName { get; set; }
+        public string Spec { get; set; }
+        public string Unit { get; set; }
+        public decimal Qty { get; set; }
+        public string PlanDate { get; set; }
+    }
+
+    public sealed class ProductionOrderDto
+    {
+        public string U8OrderNo { get; set; }
+        public string InvCode { get; set; }
+        public string InvName { get; set; }
+        public string Spec { get; set; }
+        public string Unit { get; set; }
+        public decimal PlanQty { get; set; }
+        public string WhCode { get; set; }
+        public string PlanStartDate { get; set; }
+        public string PlanFinishDate { get; set; }
+    }
+}
