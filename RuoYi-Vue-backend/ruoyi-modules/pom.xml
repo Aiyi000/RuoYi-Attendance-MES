@@ -23,6 +23,7 @@
         <module>ruoyi-workflow</module>
         <module>ruoyi-ai</module>
         <module>ruoyi-attendance</module>
+        <module>ruoyi-mes</module>
     </modules>
 
 </project>

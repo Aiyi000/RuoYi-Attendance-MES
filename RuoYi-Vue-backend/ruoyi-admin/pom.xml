@@ -101,6 +101,12 @@
             <artifactId>ruoyi-attendance</artifactId>
         </dependency>
 
+        <!-- MES模块（轻量工单+供应商协同） -->
+        <dependency>
+            <groupId>org.dromara</groupId>
+            <artifactId>ruoyi-mes</artifactId>
+        </dependency>
+
         <!-- Spring Boot Admin 客户端 -->
         <dependency>
             <groupId>de.codecentric</groupId>

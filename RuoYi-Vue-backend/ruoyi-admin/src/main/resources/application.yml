@@ -417,3 +417,19 @@ attendance:
       cron: "0 0 2 * * *"
       lookback-days: 3
       pause-ms: 200
+
+# MES模块配置（轻量工单+供应商协同；U8适配层默认mock模拟，不连接真实账套）
+mes:
+  # 是否允许工序超报，默认关
+  allow-over-report: ${MES_ALLOW_OVER_REPORT:false}
+  u8:
+    # mock 模拟 / http 真接口服务（C#，部署在U8应用服务器，联调时切换）
+    mode: ${MES_U8_MODE:mock}
+    base-url: ${MES_U8_BASE_URL:}
+    # 接口密钥只经环境变量注入，勿写进配置文件
+    api-key: ${MES_U8_API_KEY:}
+    account-set: ${MES_U8_ACCOUNT_SET:}
+    account: ${MES_U8_ACCOUNT:}
+    # mock回写随机失败率0~1，验证重试链路用
+    mock-fail-rate: ${MES_U8_MOCK_FAIL_RATE:0}
+    max-retry: ${MES_U8_MAX_RETRY:5}
