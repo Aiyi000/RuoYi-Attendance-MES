@@ -24,6 +24,7 @@
     "@element-plus/icons-vue": "2.3.2",
     "@highlightjs/vue-plugin": "2.1.2",
     "@iconify/vue": "^5.0.4",
+    "@lucide/vue": "^1.96.0",
     "@noble/ciphers": "^2.4.0",
     "@vueuse/core": "15.0.0",
     "@wangeditor-next/editor": "6.5.1",
@@ -38,6 +39,7 @@
     "jsencrypt": "3.5.4",
     "nprogress": "0.2.0",
     "pinia": "4.1.0",
+    "qrcode": "1.5.4",
     "vue": "3.5.44",
     "vue-cropper": "1.1.4",
     "vue-i18n": "11.4.16",
@@ -45,12 +47,12 @@
     "vue-router": "5.4.0",
     "vue-types": "7.0.1",
     "vxe-pc-ui": "4.20.18",
-    "vxe-table": "4.23.4",
-    "@lucide/vue": "^1.96.0"
+    "vxe-table": "4.23.4"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
     "@types/nprogress": "0.2.3",
+    "@types/qrcode": "^1.5.6",
     "@unocss/preset-attributify": "66.11.0",
     "@unocss/preset-wind3": "66.11.0",
     "@vitejs/plugin-vue": "^6.0.10",
