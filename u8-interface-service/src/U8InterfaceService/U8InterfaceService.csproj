@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>U8InterfaceService</RootNamespace>
+    <!-- 部署形态：Windows 服务或 IIS 托管（二选一，见 README）。UseWindowsService 需对应包，默认注释。 -->
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 只读 SQL 访问账套。U8 服务器无外网时需预先把 NuGet 包带入离线源（见 README）。 -->
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="5.2.2" />
+    <!-- 若以 Windows 服务运行，取消下一行注释并在 Program.cs 启用 UseWindowsService() -->
+    <!-- <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="8.0.1" /> -->
+  </ItemGroup>
+  <!--
+    U8 CO/UBAPI 组件引用（联调时在 U8 应用服务器上按实际版本添加，勿在本机猜路径）：
+    常见为 U8 安装目录下的 Interop.*.dll（如 UFIDA.U8.* / U8API*），或以 COM 引用方式添加。
+    添加后实现 Services/CoU8VoucherWriter.cs 中的 TODO，骨架阶段不引用，避免假装已联调。
+  -->
+</Project>

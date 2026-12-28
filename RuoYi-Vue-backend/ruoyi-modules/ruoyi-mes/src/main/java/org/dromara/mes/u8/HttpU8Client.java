@@ -6,13 +6,22 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
  * U8 真接口客户端骨架：对接部署在 U8 应用服务器上的 C# 接口服务（读 SQL 封装 / 写 CO 组件）。
  * 默认关闭（mes.u8.mode=http 才启用）；地址与密钥经配置/环境变量注入。
- * 接口路径与字段口径见设计文档 §6，真实联调时按接口服务实现逐项对齐。
+ * 接口路径与字段口径见设计文档 §6，与 C# 接口服务（u8-interface-service/）三方对齐：
+ * 统一信封 {success, code, message, data, voucherNo}；code 取值 OK/MOCK/UNAUTHORIZED/
+ * BAD_REQUEST/NOT_IMPLEMENTED/U8_ERROR/INTERNAL。读：源单 POST /api/Sys/SqlQuery（body 带
+ * interfaceCode 区分采购/生产订单），主数据 GET /api/Vendor|Inventory|Warehouse/Get、
+ * 现存量 GET /api/Inventory/GetCurrentStock（query 带 accountSet/u8Account）；
+ * 写：POST /api/*Voucher/Add。鉴权头 X-Api-Key。
  */
 @Component
 @ConditionalOnProperty(prefix = "mes.u8", name = "mode", havingValue = "http")
@@ -42,19 +51,89 @@ public class HttpU8Client implements U8Client {
                 .retrieve().body(Map.class);
             boolean ok = resp != null && Boolean.TRUE.equals(resp.get("success"));
             return ok ? U8Data.WritebackResult.ok("OK")
-                      : U8Data.WritebackResult.fail("接口服务返回失败：" + resp);
+                      : U8Data.WritebackResult.fail("接口服务返回失败 code="
+                + (resp == null ? "NO_RESPONSE" : resp.get("code"))
+                + " message=" + (resp == null ? "" : resp.get("message")));
         } catch (Exception e) {
             return U8Data.WritebackResult.fail("接口服务不可达：" + e.getMessage());
         }
     }
 
-    // 读同步：真实联调时按接口服务响应结构解析（当前骨架返回空，避免误把未联调当已同步）
-    @Override public List<U8Data.Vendor> fetchVendors() { throw notReady("MASTER_VENDOR"); }
-    @Override public List<U8Data.Material> fetchMaterials() { throw notReady("MASTER_MATERIAL"); }
-    @Override public List<U8Data.Warehouse> fetchWarehouses() { throw notReady("MASTER_WAREHOUSE"); }
-    @Override public List<U8Data.Stock> fetchStock() { throw notReady("INVENTORY_CURRENT"); }
-    @Override public List<U8Data.PurchaseOrder> fetchPurchaseOrders() { throw notReady("PURCHASE_ORDER_QUERY"); }
-    @Override public List<U8Data.ProductionOrder> fetchProductionOrders() { throw notReady("PRODUCTION_ORDER_QUERY"); }
+    // ---- 读同步：解析接口服务统一信封 data 数组；失败抛错（同步任务记日志），绝不返回空冒充已同步 ----
+    @Override public List<U8Data.Vendor> fetchVendors() {
+        return rows(getData("/api/Vendor/Get")).stream()
+            .map(r -> new U8Data.Vendor(str(r, "vendorCode"), str(r, "name"), str(r, "contact"), str(r, "phone")))
+            .toList();
+    }
+    @Override public List<U8Data.Material> fetchMaterials() {
+        return rows(getData("/api/Inventory/Get")).stream()
+            .map(r -> new U8Data.Material(str(r, "invCode"), str(r, "name"), str(r, "spec"), str(r, "unit")))
+            .toList();
+    }
+    @Override public List<U8Data.Warehouse> fetchWarehouses() {
+        return rows(getData("/api/Warehouse/Get")).stream()
+            .map(r -> new U8Data.Warehouse(str(r, "whCode"), str(r, "name")))
+            .toList();
+    }
+    @Override public List<U8Data.Stock> fetchStock() {
+        return rows(getData("/api/Inventory/GetCurrentStock")).stream()
+            .map(r -> new U8Data.Stock(str(r, "invCode"), str(r, "whCode"), dec(r, "qty")))
+            .toList();
+    }
+    @Override public List<U8Data.PurchaseOrder> fetchPurchaseOrders() {
+        return rows(sqlQuery("PURCHASE_ORDER_QUERY")).stream().map(r -> new U8Data.PurchaseOrder(
+            str(r, "u8OrderNo"), str(r, "orderType"), str(r, "vendorCode"), str(r, "vendorName"),
+            date(r, "orderDate"),
+            rows(r.get("lines")).stream().map(l -> new U8Data.PurchaseOrderLine(
+                integer(l, "lineNo"), str(l, "invCode"), str(l, "invName"), str(l, "spec"), str(l, "unit"),
+                dec(l, "qty"), date(l, "planDate"))).toList())).toList();
+    }
+    @Override public List<U8Data.ProductionOrder> fetchProductionOrders() {
+        return rows(sqlQuery("PRODUCTION_ORDER_QUERY")).stream().map(r -> new U8Data.ProductionOrder(
+            str(r, "u8OrderNo"), str(r, "invCode"), str(r, "invName"), str(r, "spec"), str(r, "unit"),
+            dec(r, "planQty"), str(r, "whCode"), date(r, "planStartDate"), date(r, "planFinishDate"))).toList();
+    }
+
+    private Object getData(String path) {
+        Map<?, ?> resp = restClient.get()
+            .uri(b -> b.path(path)
+                .queryParam("accountSet", properties.getU8().getAccountSet())
+                .queryParam("u8Account", properties.getU8().getAccount()).build())
+            .retrieve().body(Map.class);
+        return unwrap(resp, path);
+    }
+
+    private Object sqlQuery(String interfaceCode) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("interfaceCode", interfaceCode);
+        body.put("accountSet", properties.getU8().getAccountSet());
+        body.put("u8Account", properties.getU8().getAccount());
+        Map<?, ?> resp = restClient.post().uri("/api/Sys/SqlQuery")
+            .contentType(MediaType.APPLICATION_JSON).body(body)
+            .retrieve().body(Map.class);
+        return unwrap(resp, interfaceCode);
+    }
+
+    private Object unwrap(Map<?, ?> resp, String what) {
+        if (resp == null || !Boolean.TRUE.equals(resp.get("success"))) {
+            throw new IllegalStateException("U8 接口服务读失败[" + what + "] code="
+                + (resp == null ? "NO_RESPONSE" : resp.get("code"))
+                + " message=" + (resp == null ? "" : resp.get("message")));
+        }
+        return resp.get("data");
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> rows(Object data) {
+        if (!(data instanceof List<?> list)) return List.of();
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Object o : list) if (o instanceof Map<?, ?> m) out.add((Map<String, Object>) m);
+        return out;
+    }
+    private String str(Map<String, Object> r, String k) { Object v = r.get(k); return v == null ? null : String.valueOf(v); }
+    private BigDecimal dec(Map<String, Object> r, String k) { Object v = r.get(k); return v == null ? BigDecimal.ZERO : new BigDecimal(String.valueOf(v)); }
+    private int integer(Map<String, Object> r, String k) { Object v = r.get(k); return v == null ? 0 : new BigDecimal(String.valueOf(v)).intValue(); }
+    private LocalDate date(Map<String, Object> r, String k) { String v = str(r, k); return (v == null || v.isBlank()) ? null : LocalDate.parse(v.substring(0, 10)); }
 
     @Override
     public U8Data.WritebackResult writeback(U8Data.WritebackRequest request) {
@@ -69,6 +148,7 @@ public class HttpU8Client implements U8Client {
             Map<?, ?> resp = restClient.post().uri(path)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of(
+                    "interfaceCode", request.interfaceCode(),
                     "idempotentKey", request.idempotentKey(),
                     "accountSet", properties.getU8().getAccountSet(),
                     "u8Account", properties.getU8().getAccount(),
@@ -80,14 +160,12 @@ public class HttpU8Client implements U8Client {
             if (resp != null && Boolean.TRUE.equals(resp.get("success"))) {
                 return U8Data.WritebackResult.ok(String.valueOf(resp.get("voucherNo")));
             }
-            return U8Data.WritebackResult.fail("U8 回写失败：" + resp);
+            return U8Data.WritebackResult.fail("U8 回写失败 code="
+                + (resp == null ? "NO_RESPONSE" : resp.get("code"))
+                + " message=" + (resp == null ? "" : resp.get("message")));
         } catch (Exception e) {
             return U8Data.WritebackResult.fail("U8 接口服务不可达：" + e.getMessage());
         }
     }
 
-    private UnsupportedOperationException notReady(String code) {
-        return new UnsupportedOperationException(
-            "HttpU8Client 读接口 " + code + " 尚未联调（需 C# 接口服务与测试账套），请先用 mock 模式");
-    }
 }
