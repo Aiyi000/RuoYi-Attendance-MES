@@ -22,12 +22,12 @@ const { page, size, total, paged, resetPage } = usePager(filtered);
 
 const bindVisible = ref(false);
 const bindSaving = ref(false);
-const bindForm = reactive<{ vendorCode: string; vendorName: string; userId: number | null }>({
+const bindForm = reactive<{ vendorCode: string; vendorName: string; userId: string | null }>({
   vendorCode: '',
   vendorName: '',
   userId: null,
 });
-const userOptions = ref<{ userId: number; userName: string; nickName: string }[]>([]);
+const userOptions = ref<{ userId: string; userName: string; nickName: string }[]>([]);
 const userLoading = ref(false);
 
 async function load(): Promise<void> {
@@ -56,7 +56,8 @@ async function searchUsers(q: string): Promise<void> {
   try {
     const res: any = await listUser({ pageNum: 1, pageSize: 20, userName: q || undefined } as any);
     userOptions.value = (res.rows ?? res.data?.rows ?? []).map((u: any) => ({
-      userId: Number(u.userId),
+      // 雪花 userId 超 JS 安全整数，后端输出 string，必须原样保留，Number() 会截断绑错账号
+      userId: String(u.userId),
       userName: u.userName,
       nickName: u.nickName,
     }));

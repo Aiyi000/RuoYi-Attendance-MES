@@ -16,7 +16,7 @@
       <view class="mock-box">
         <input class="mock-input" v-model="mockUserid" placeholder="演示登录：填钉钉 userid（如 zhangsan）" />
         <button class="plain-btn" :disabled="loading" @click="doMockLogin">演示登录（mock）</button>
-        <text class="muted tip">仅后端 mock 模式可用（BF_ATT_DINGTALK_MOCK_MODE=true）；真实模式请在钉钉内免登。</text>
+        <text class="muted tip">仅后端 mock 模式可用（ATT_DINGTALK_MOCK_MODE=true）；真实模式请在钉钉内免登。</text>
       </view>
       <!-- #endif -->
     </view>

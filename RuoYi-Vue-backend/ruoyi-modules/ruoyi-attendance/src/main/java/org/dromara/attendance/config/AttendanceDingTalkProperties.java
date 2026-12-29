@@ -5,7 +5,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /**
  * 考勤插件钉钉集成配置（{@code attendance.dingtalk.*}，阶段 2d 平移）。
  *
- * <p>全部配置项均可经环境变量覆盖（见 application.yml 的 {@code BF_ATT_DINGTALK_*} 占位），
+ * <p>全部配置项均可经环境变量覆盖（见 application.yml 的 {@code ATT_DINGTALK_*} 占位），
  * 默认值只放占位符且 mock 开启：未填真实 AppKey/AppSecret 时不调用真实钉钉接口。
  * 真实密钥只进环境变量，绝不写入仓库。</p>
  *

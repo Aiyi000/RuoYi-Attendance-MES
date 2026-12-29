@@ -390,7 +390,8 @@ export interface WritebackResult {
 
 // ---- 命令 DTO（MesCommands） ----
 export interface BindSupplierUserPayload {
-  userId: number;
+  // 雪花 Long 以 string 传输（后端 Jackson 可解析），禁止 number 丢精度
+  userId: string;
   vendorCode: string;
 }
 export interface CreateDeliveryPayload {
